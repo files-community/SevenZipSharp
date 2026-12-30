@@ -134,12 +134,13 @@ namespace SevenZip
         /// <param name="data">A data array.</param>
         /// <param name="size">The array size.</param>
         /// <returns>The read bytes count.</returns>
-        public int Read(byte[] data, uint size)
+        public unsafe int Read(IntPtr data, uint size)
         {
             int readCount = 0;
             if (BaseStream != null)
             {
-                readCount = BaseStream.Read(data, 0, (int) size);
+                // The buffer can be much larger than the file, so it's used directly instead of being copied to an array
+                readCount = BaseStream.Read(new Span<byte>((void*) data, (int) size));
                 if (readCount > 0)
                 {
                     OnBytesRead(new IntEventArgs(readCount));
@@ -204,9 +205,9 @@ namespace SevenZip
         /// <param name="size">Array size</param>
         /// <param name="processedSize">Count of written bytes</param>
         /// <returns>Zero if Ok</returns>
-        public int Write(byte[] data, uint size, IntPtr processedSize)
+        public unsafe int Write(IntPtr data, uint size, IntPtr processedSize)
         {
-            BaseStream.Write(data, 0, (int) size);
+            BaseStream.Write(new ReadOnlySpan<byte>((void*) data, (int) size));
             if (processedSize != IntPtr.Zero)
             {
                 Marshal.WriteInt32(processedSize, (int) size);
@@ -367,10 +368,11 @@ namespace SevenZip
         /// <param name="data">A data array.</param>
         /// <param name="size">The array size.</param>
         /// <returns>The read bytes count.</returns>
-        public int Read(byte[] data, uint size)
+        public unsafe int Read(IntPtr data, uint size)
         {
             var readSize = (int) size;
-            int readCount = Streams[CurrentStream].Read(data, 0, readSize);
+            var buffer = new Span<byte>((void*) data, readSize);
+            int readCount = Streams[CurrentStream].Read(buffer);
             readSize -= readCount;
             Position += readCount;
             while (readCount < (int) size)
@@ -381,7 +383,7 @@ namespace SevenZip
                 }
                 CurrentStream++;
                 Streams[CurrentStream].Seek(0, SeekOrigin.Begin);
-                int count = Streams[CurrentStream].Read(data, readCount, readSize);
+                int count = Streams[CurrentStream].Read(buffer.Slice(readCount, readSize));
                 readCount += count;
                 readSize -= count;
                 Position += count;
@@ -427,8 +429,9 @@ namespace SevenZip
 
         #region ISequentialOutStream Members
 
-        public int Write(byte[] data, uint size, IntPtr processedSize)
+        public unsafe int Write(IntPtr data, uint size, IntPtr processedSize)
         {
+            var buffer = new ReadOnlySpan<byte>((void*) data, (int) size);
             int offset = 0;
             var originalSize = (int) size;
             Position += size;
@@ -436,12 +439,12 @@ namespace SevenZip
             while (size > _volumeSize - Streams[CurrentStream].Position)
             {
                 var count = (int) (_volumeSize - Streams[CurrentStream].Position);
-                Streams[CurrentStream].Write(data, offset, count);
+                Streams[CurrentStream].Write(buffer.Slice(offset, count));
                 size -= (uint) count;
                 offset += count;
                 NewVolumeStream();
             }
-            Streams[CurrentStream].Write(data, offset, (int) size);
+            Streams[CurrentStream].Write(buffer.Slice(offset, (int) size));
             if (processedSize != IntPtr.Zero)
             {
                 Marshal.WriteInt32(processedSize, originalSize);
@@ -488,7 +491,7 @@ namespace SevenZip
         /// <param name="size">Array size</param>
         /// <param name="processedSize">Count of written bytes</param>
         /// <returns>Zero if Ok</returns>
-        public int Write(byte[] data, uint size, IntPtr processedSize)
+        public unsafe int Write(IntPtr data, uint size, IntPtr processedSize)
         {
             OnBytesWritten(new IntEventArgs((int) size));
             if (processedSize != IntPtr.Zero)

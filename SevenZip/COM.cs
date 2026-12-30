@@ -891,7 +891,7 @@
         /// You must call Read function in loop, if you need exact amount of data.
         /// </remarks>
         int Read(
-            [Out, MarshalUsing(CountElementName = nameof(size))] byte[] data,
+            IntPtr data,
             uint size);
     }
 
@@ -918,7 +918,7 @@
         /// </remarks>
         [PreserveSig]
         int Write(
-            [In, MarshalUsing(CountElementName = nameof(size))] byte[] data,
+            IntPtr data,
             uint size, IntPtr processedSize);
     }
 
@@ -936,7 +936,7 @@
         /// <param name="size">Array size</param>
         /// <returns>Zero if Ok</returns>
         int Read(
-            [Out, MarshalUsing(CountElementName = nameof(size))] byte[] data,
+            IntPtr data,
             uint size);
 
         /// <summary>
@@ -965,7 +965,7 @@
         /// <returns>Zero if Ok</returns>
         [PreserveSig]
         int Write(
-            [In, MarshalUsing(CountElementName = nameof(size))] byte[] data,
+            IntPtr data,
             uint size,
             IntPtr processedSize);
 
