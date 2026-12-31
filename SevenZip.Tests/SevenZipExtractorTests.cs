@@ -21,7 +21,7 @@
 
                 foreach (var file in Directory.GetFiles(Path.Combine(TestContext.CurrentContext.TestDirectory, "TestData")))
                 {
-                    if (file.Contains("multi") || file.Contains("long_path"))
+                    if (file.Contains("multi") || file.Contains("long_path") || file.Contains("outside_entries"))
                     {
                         continue;
                     }
@@ -244,6 +244,46 @@
                 Assert.AreEqual("file1.txt", fileData[0].FileName);
                 Assert.IsFalse(fileData[0].Encrypted);
                 Assert.IsFalse(fileData[0].IsDirectory);
+            }
+        }
+
+        [Test]
+        public void ExtractArchiveWithEntriesOutsideTargetTest()
+        {
+            // Entries: "safe.txt", "../outside.txt", "../outside_dir/" and "/rooted.txt".
+            var outsideFile = Path.GetFullPath(Path.Combine(OutputDirectory, "..", "outside.txt"));
+            var outsideDirectory = Path.GetFullPath(Path.Combine(OutputDirectory, "..", "outside_dir"));
+            var rootedFile = Path.Combine(Path.GetPathRoot(Path.GetFullPath(OutputDirectory)), "rooted.txt");
+
+            try
+            {
+                using (var extractor = new SevenZipExtractor(@"TestData\outside_entries.zip"))
+                {
+                    Assert.Throws<SevenZipArchiveException>(() => extractor.ExtractArchive(OutputDirectory));
+                }
+
+                Assert.IsTrue(File.Exists(Path.Combine(OutputDirectory, "safe.txt")), "Safe entry should still be extracted.");
+                Assert.IsFalse(File.Exists(outsideFile), "Entry with \"..\" was extracted outside the target directory.");
+                Assert.IsFalse(Directory.Exists(outsideDirectory), "Directory entry with \"..\" was created outside the target directory.");
+                Assert.IsFalse(File.Exists(rootedFile), "Rooted entry was extracted outside the target directory.");
+            }
+            finally
+            {
+                // Clean up in case of a regression, so files don't linger outside the output directory.
+                if (File.Exists(outsideFile))
+                {
+                    File.Delete(outsideFile);
+                }
+
+                if (Directory.Exists(outsideDirectory))
+                {
+                    Directory.Delete(outsideDirectory, true);
+                }
+
+                if (File.Exists(rootedFile))
+                {
+                    File.Delete(rootedFile);
+                }
             }
         }
 
